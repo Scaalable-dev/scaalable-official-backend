@@ -1,0 +1,529 @@
+{
+  "info": {
+    "name": "Career Management System API",
+    "_postman_id": "c9f2a4b0-7b3d-4c6e-9c12-career-mgmt-v1",
+    "description": "Complete REST API collection for the Career Management System backend.\n\n### Cookie Authentication Instructions\n1. Run **Admin Authentication -> Admin Login** with your administrator email and password.\n2. The backend sets an `HttpOnly` cookie (`cms_admin_token`). Postman automatically stores this cookie for `{{baseUrl}}` and attaches it to all subsequent admin requests.\n3. Verify your session with **Admin Authentication -> Get Current Admin**.\n4. Run **Admin Authentication -> Admin Logout** to clear the cookie.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000", "type": "string" },
+    { "key": "adminEmail", "value": "admin@example.com", "type": "string" },
+    { "key": "adminPassword", "value": "YourStrongPassword!1", "type": "string" },
+    { "key": "jobId", "value": "1", "type": "string" },
+    { "key": "applicationId", "value": "1", "type": "string" },
+    { "key": "queryId", "value": "1", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "Health Checks",
+      "description": "Public liveness and MySQL connectivity endpoints.",
+      "item": [
+        {
+          "name": "API Health Check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/health",
+            "description": "Verifies the Express API server is running."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"API server is running.\",\n  \"data\": {\n    \"status\": \"ok\",\n    \"service\": \"career-management-system-api\",\n    \"environment\": \"development\",\n    \"uptimeSeconds\": 12\n  },\n  \"timestamp\": \"2026-12-27T08:00:00.000Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Database Health Check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/health/db",
+            "description": "Verifies live connectivity to the MySQL career_management database."
+          },
+          "response": [
+            {
+              "name": "200 OK — Connected",
+              "status": "OK",
+              "code": 200,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"Database connection is healthy.\",\n  \"data\": {\n    \"status\": \"ok\",\n    \"database\": {\n      \"status\": \"connected\",\n      \"name\": \"career_management\",\n      \"latencyMs\": 3\n    }\n  },\n  \"timestamp\": \"2026-12-27T08:00:00.000Z\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Admin Authentication",
+      "description": "Single-administrator authentication using HttpOnly JWT cookies. No public registration endpoint exists (create admin once via `npm run admin:setup`).",
+      "item": [
+        {
+          "name": "Admin Login",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/admin/login",
+            "description": "Authenticates the administrator and stores the HS256 JWT in an HttpOnly cookie (`cms_admin_token`). Postman automatically persists cookies per domain."
+          },
+          "response": [
+            {
+              "name": "200 OK — Login Successful",
+              "status": "OK",
+              "code": 200,
+              "header": [
+                { "key": "Content-Type", "value": "application/json" },
+                { "key": "Set-Cookie", "value": "cms_admin_token=<jwt>; Path=/; HttpOnly; SameSite=Lax" }
+              ],
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"Login successful.\",\n  \"data\": {\n    \"admin\": {\n      \"id\": 1,\n      \"name\": \"System Admin\",\n      \"email\": \"admin@example.com\",\n      \"role\": \"ADMIN\",\n      \"isActive\": true\n    }\n  },\n  \"timestamp\": \"2026-12-27T08:00:00.000Z\"\n}"
+            },
+            {
+              "name": "401 Unauthorized — Invalid Credentials",
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": false,\n  \"statusCode\": 401,\n  \"message\": \"Invalid email or password.\",\n  \"errors\": [],\n  \"timestamp\": \"2026-12-27T08:00:00.000Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Get Current Admin",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/admin/me",
+            "description": "Returns the currently authenticated administrator. Requires the HttpOnly `cms_admin_token` cookie set by Admin Login."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"Authenticated administrator retrieved successfully.\",\n  \"data\": {\n    \"admin\": {\n      \"id\": 1,\n      \"name\": \"System Admin\",\n      \"email\": \"admin@example.com\",\n      \"role\": \"ADMIN\",\n      \"isActive\": true\n    }\n  },\n  \"timestamp\": \"2026-12-27T08:00:00.000Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Admin Logout",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/admin/logout",
+            "description": "Clears the HttpOnly `cms_admin_token` authentication cookie."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"Logged out successfully.\",\n  \"data\": null,\n  \"timestamp\": \"2026-12-27T08:00:00.000Z\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Job Management",
+      "description": "Public job browsing (PUBLISHED only) and admin CRUD + lifecycle transitions.",
+      "item": [
+        {
+          "name": "[Public] List Published Jobs",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/jobs?page=1&limit=10&sort_by=created_at&sort_order=desc",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "jobs"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "10" },
+                { "key": "search", "value": "", "disabled": true },
+                { "key": "department", "value": "Engineering", "disabled": true },
+                { "key": "location", "value": "Remote", "disabled": true },
+                { "key": "employment_type", "value": "FULL_TIME", "disabled": true },
+                { "key": "sort_by", "value": "created_at" },
+                { "key": "sort_order", "value": "desc" }
+              ]
+            },
+            "description": "Publicly lists PUBLISHED jobs only (omits admin_id)."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"Published jobs retrieved successfully.\",\n  \"data\": {\n    \"jobs\": [],\n    \"pagination\": { \"page\": 1, \"limit\": 10, \"total\": 0, \"totalPages\": 0, \"hasNextPage\": false, \"hasPrevPage\": false }\n  },\n  \"timestamp\": \"2026-12-27T08:00:00.000Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "[Public] Get Published Job Details",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/jobs/{{jobId}}",
+            "description": "Retrieves a single PUBLISHED job. Returns 404 for DRAFT or CLOSED jobs."
+          },
+          "response": []
+        },
+        {
+          "name": "[Admin] Create Job",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Senior Backend Engineer\",\n  \"department\": \"Engineering\",\n  \"description\": \"Design and build scalable Node.js and MySQL REST APIs.\",\n  \"requirements\": \"4+ years Node.js, Express, and MySQL.\",\n  \"responsibilities\": \"Own backend services, schema migrations, and API security.\",\n  \"location\": \"Remote\",\n  \"employment_type\": \"FULL_TIME\",\n  \"experience\": \"4-6 years\",\n  \"salary_min\": 100000,\n  \"salary_max\": 140000,\n  \"deadline\": \"2027-06-30\",\n  \"status\": \"DRAFT\"\n}"
+            },
+            "url": "{{baseUrl}}/api/jobs",
+            "description": "Admin only. Creates a new job posting (defaults to status DRAFT)."
+          },
+          "response": [
+            {
+              "name": "201 Created",
+              "status": "Created",
+              "code": 201,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 201,\n  \"message\": \"Job created successfully.\",\n  \"data\": {\n    \"job\": {\n      \"id\": 1,\n      \"admin_id\": 1,\n      \"title\": \"Senior Backend Engineer\",\n      \"status\": \"DRAFT\"\n    }\n  },\n  \"timestamp\": \"2026-12-27T08:00:00.000Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "[Admin] List All Jobs",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/jobs/admin/all?page=1&limit=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "jobs", "admin", "all"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "10" },
+                { "key": "status", "value": "DRAFT", "disabled": true },
+                { "key": "search", "value": "", "disabled": true },
+                { "key": "department", "value": "", "disabled": true },
+                { "key": "location", "value": "", "disabled": true },
+                { "key": "employment_type", "value": "", "disabled": true },
+                { "key": "sort_by", "value": "created_at", "disabled": true },
+                { "key": "sort_order", "value": "desc", "disabled": true }
+              ]
+            },
+            "description": "Admin only. Lists all jobs across DRAFT, PUBLISHED, and CLOSED statuses."
+          },
+          "response": []
+        },
+        {
+          "name": "[Admin] Get Job By ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/jobs/admin/{{jobId}}",
+            "description": "Admin only. Retrieves any job regardless of status."
+          },
+          "response": []
+        },
+        {
+          "name": "[Admin] Update Job",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Staff Backend Engineer\",\n  \"salary_max\": 160000\n}"
+            },
+            "url": "{{baseUrl}}/api/jobs/{{jobId}}",
+            "description": "Admin only. Updates one or more job fields."
+          },
+          "response": []
+        },
+        {
+          "name": "[Admin] Publish Draft Job",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": "{{baseUrl}}/api/jobs/{{jobId}}/publish",
+            "description": "Admin only. Transitions a DRAFT job to PUBLISHED."
+          },
+          "response": []
+        },
+        {
+          "name": "[Admin] Close Published Job",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": "{{baseUrl}}/api/jobs/{{jobId}}/close",
+            "description": "Admin only. Transitions a PUBLISHED job to CLOSED."
+          },
+          "response": []
+        },
+        {
+          "name": "[Admin] Delete Job",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/jobs/{{jobId}}",
+            "description": "Admin only. Deletes the job while preserving linked candidate applications (job_id set to NULL)."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Applications",
+      "description": "Public candidate applications (multipart/form-data with PDF/DOC/DOCX resume) and admin review, status updates, private notes, and secure resume downloads.",
+      "item": [
+        {
+          "name": "[Public] Submit Application",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "job_id", "value": "{{jobId}}", "type": "text", "description": "Optional. Omit for general application." },
+                { "key": "full_name", "value": "Alice Johnson", "type": "text" },
+                { "key": "email", "value": "alice@example.com", "type": "text" },
+                { "key": "phone", "value": "+91 9876543210", "type": "text" },
+                { "key": "current_location", "value": "Bengaluru, India", "type": "text" },
+                { "key": "linkedin_url", "value": "https://www.linkedin.com/in/alice-johnson", "type": "text" },
+                { "key": "github_url", "value": "https://github.com/alicejohnson", "type": "text" },
+                { "key": "portfolio_url", "value": "https://alice.dev", "type": "text" },
+                { "key": "total_experience", "value": "4.5", "type": "text" },
+                { "key": "relevant_experience", "value": "3.5", "type": "text" },
+                { "key": "current_employment_status", "value": "EMPLOYED", "type": "text" },
+                { "key": "current_company", "value": "Acme Tech Solutions", "type": "text" },
+                { "key": "current_designation", "value": "Software Engineer", "type": "text" },
+                { "key": "current_ctc", "value": "1400000", "type": "text" },
+                { "key": "expected_ctc", "value": "1900000", "type": "text" },
+                { "key": "notice_period", "value": "30_DAYS", "type": "text" },
+                { "key": "highest_qualification", "value": "B.Tech", "type": "text" },
+                { "key": "specialization", "value": "Computer Science", "type": "text" },
+                { "key": "college_name", "value": "National Institute of Technology", "type": "text" },
+                { "key": "graduation_year", "value": "2021", "type": "text" },
+                { "key": "cgpa_or_percentage", "value": "8.7 CGPA", "type": "text" },
+                { "key": "skills", "value": "[\"JavaScript\", \"React\", \"Node.js\", \"MySQL\"]", "type": "text" },
+                { "key": "cover_letter", "value": "I am excited to apply for this position.", "type": "text" },
+                { "key": "privacy_consent", "value": "true", "type": "text" },
+                { "key": "resume", "type": "file", "src": "", "description": "Required. PDF, DOC, or DOCX file (max 5 MB)." },
+                { "key": "additional_document", "type": "file", "src": "", "disabled": true, "description": "Optional. PDF, DOC, or DOCX file (max 5 MB)." }
+              ]
+            },
+            "url": "{{baseUrl}}/api/applications",
+            "description": "Publicly submits a full IT/service-company candidate application with required resume file (validated by extension, MIME type, and binary magic bytes)."
+          },
+          "response": [
+            {
+              "name": "201 Created",
+              "status": "Created",
+              "code": 201,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 201,\n  \"message\": \"Application submitted successfully\",\n  \"data\": {\n    \"applicationId\": 1,\n    \"status\": \"PENDING\"\n  },\n  \"timestamp\": \"2026-12-27T08:00:00.000Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "[Admin] List Applications",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/applications?page=1&limit=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "applications"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "10" },
+                { "key": "search", "value": "", "disabled": true },
+                { "key": "job_id", "value": "1", "disabled": true },
+                { "key": "status", "value": "PENDING", "disabled": true },
+                { "key": "date", "value": "2026-12-27", "disabled": true },
+                { "key": "sort_by", "value": "created_at", "disabled": true },
+                { "key": "sort_order", "value": "desc", "disabled": true }
+              ]
+            },
+            "description": "Admin only. Lists applications with search, filters (including job_id=general), date range, sorting, and pagination."
+          },
+          "response": []
+        },
+        {
+          "name": "[Admin] Get Application Details",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/applications/{{applicationId}}",
+            "description": "Admin only. Returns full application details including cover_letter and resume_download_url."
+          },
+          "response": []
+        },
+        {
+          "name": "[Admin] Update Application Status",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"UNDER_REVIEW\"\n}"
+            },
+            "url": "{{baseUrl}}/api/applications/{{applicationId}}/status",
+            "description": "Admin only. Advances status (PENDING -> UNDER_REVIEW -> SHORTLISTED -> INTERVIEW_SCHEDULED -> SELECTED / REJECTED)."
+          },
+          "response": []
+        },
+        {
+          "name": "[Admin] Add Private Application Note",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": \"Strong Node.js and MySQL system design experience.\"\n}"
+            },
+            "url": "{{baseUrl}}/api/applications/{{applicationId}}/notes",
+            "description": "Admin only. Attaches a private review note to an application."
+          },
+          "response": []
+        },
+        {
+          "name": "[Admin] List Application Notes",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/applications/{{applicationId}}/notes",
+            "description": "Admin only. Lists private admin notes for an application."
+          },
+          "response": []
+        },
+        {
+          "name": "[Admin] Download Candidate Resume",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/applications/{{applicationId}}/resume",
+            "description": "Admin only. Streams the private candidate resume file securely as an attachment."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Contact Queries",
+      "description": "Public contact form submissions (rate-limited & sanitized) and admin management.",
+      "item": [
+        {
+          "name": "[Public] Submit Contact Query",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Priya Verma\",\n  \"email\": \"priya@example.com\",\n  \"subject\": \"Question about engineering roles\",\n  \"message\": \"Hello team, are remote backend engineering roles currently open?\"\n}"
+            },
+            "url": "{{baseUrl}}/api/queries",
+            "description": "Publicly submits a contact form query (rate-limited, HTML-sanitized, Zod-validated)."
+          },
+          "response": [
+            {
+              "name": "201 Created",
+              "status": "Created",
+              "code": 201,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 201,\n  \"message\": \"Contact query submitted successfully.\",\n  \"data\": {\n    \"query\": {\n      \"id\": 1,\n      \"status\": \"NEW\",\n      \"submitted_at\": \"2026-12-27T08:00:00.000Z\"\n    }\n  },\n  \"timestamp\": \"2026-12-27T08:00:00.000Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "[Admin] List Contact Queries",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/queries?page=1&limit=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "queries"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "10" },
+                { "key": "name", "value": "", "disabled": true },
+                { "key": "email", "value": "", "disabled": true },
+                { "key": "search", "value": "", "disabled": true },
+                { "key": "status", "value": "NEW", "disabled": true },
+                { "key": "date", "value": "2026-12-27", "disabled": true }
+              ]
+            },
+            "description": "Admin only. Lists contact queries with search, filters, sorting, and pagination."
+          },
+          "response": []
+        },
+        {
+          "name": "[Admin] Get Contact Query Details",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/queries/{{queryId}}",
+            "description": "Admin only. Retrieves full details for a single contact query."
+          },
+          "response": []
+        },
+        {
+          "name": "[Admin] Update Contact Query Status",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"IN_PROGRESS\"\n}"
+            },
+            "url": "{{baseUrl}}/api/queries/{{queryId}}/status",
+            "description": "Admin only. Updates query status (NEW, IN_PROGRESS, RESOLVED, CLOSED)."
+          },
+          "response": []
+        },
+        {
+          "name": "[Admin] Delete Contact Query",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/queries/{{queryId}}",
+            "description": "Admin only. Permanently deletes a contact query."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Dashboard",
+      "description": "Admin-only aggregated statistics and recent activity.",
+      "item": [
+        {
+          "name": "[Admin] Get Dashboard Statistics",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/admin/dashboard",
+            "description": "Admin only. Returns aggregated counts for jobs, applications, and queries, plus the latest 5 applications, queries, and published jobs."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"Dashboard statistics retrieved successfully.\",\n  \"data\": {\n    \"jobs\": { \"total\": 5, \"published\": 3, \"draft\": 1, \"closed\": 1 },\n    \"applications\": { \"total\": 12, \"pending\": 4, \"underReview\": 3, \"shortlisted\": 2, \"interviewScheduled\": 1, \"rejected\": 1, \"selected\": 1 },\n    \"queries\": { \"total\": 6, \"new\": 2, \"inProgress\": 1, \"resolved\": 2, \"closed\": 1 },\n    \"recentApplications\": [],\n    \"recentQueries\": [],\n    \"recentJobs\": []\n  },\n  \"timestamp\": \"2026-12-27T08:00:00.000Z\"\n}"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
