@@ -5,7 +5,6 @@ import {
   escapeLikePattern,
   parsePagination,
 } from '../utils/pagination.js';
-import { deleteResume, getResumeDownload } from './storageService.js';
 
 /**
  * Valid forward hiring pipeline transitions.
@@ -91,13 +90,11 @@ const formatAdminApplication = (row, includeCoverLetter = true) => {
     // Skills
     skills: parseStoredSkills(row.skills),
 
-    // Documents (never expose internal disk paths)
+    // Documents (public Google Drive URLs)
     has_resume: Boolean(row.resume_url),
-    resume_download_url: row.resume_url ? `/api/applications/${row.id}/resume` : null,
+    resume_url: row.resume_url ?? null,
     has_additional_document: Boolean(row.additional_document_url),
-    additional_document_download_url: row.additional_document_url
-      ? `/api/applications/${row.id}/document`
-      : null,
+    additional_document_url: row.additional_document_url ?? null,
 
     // Privacy & lifecycle
     privacy_consent: Boolean(row.privacy_consent),
@@ -123,22 +120,11 @@ const formatNoteRow = (row) => ({
 });
 
 /**
- * PUBLIC: Submits a job-specific or general candidate application with resume
- * (and optional additional document). Deletes uploaded files if validation,
- * job checks, or DB persistence fail. Never returns file paths or PII publicly.
+ * PUBLIC: Submits a job-specific or general candidate application with a
+ * validated public Google Drive CV URL (and optional additional Drive URL).
+ * Never returns PII publicly.
  */
-export const submitApplication = async (
-  payload,
-  uploadedResume,
-  uploadedAdditionalDocument = null,
-) => {
-  if (!uploadedResume?.storageKey) {
-    if (uploadedAdditionalDocument?.storageKey) {
-      await deleteResume(uploadedAdditionalDocument.storageKey).catch(() => {});
-    }
-    throw new ApiError(400, 'Resume file (PDF, DOC, or DOCX) is required.');
-  }
-
+export const submitApplication = async (payload) => {
   try {
     if (payload.job_id !== null) {
       const [jobRows] = await query(
@@ -212,8 +198,8 @@ export const submitApplication = async (
         payload.linkedin_url ?? null,
         payload.github_url ?? null,
         payload.portfolio_url ?? null,
-        uploadedResume.storageKey,
-        uploadedAdditionalDocument?.storageKey ?? null,
+        payload.resume_url,
+        payload.additional_document_url ?? null,
         payload.cover_letter ?? null,
         payload.privacy_consent ? 1 : 0,
       ],
@@ -224,11 +210,6 @@ export const submitApplication = async (
       status: 'PENDING',
     };
   } catch (error) {
-    await deleteResume(uploadedResume.storageKey).catch(() => {});
-    if (uploadedAdditionalDocument?.storageKey) {
-      await deleteResume(uploadedAdditionalDocument.storageKey).catch(() => {});
-    }
-
     if (error?.code === 'ER_DUP_ENTRY') {
       throw new ApiError(409, 'You have already submitted an application for this job.');
     }
@@ -447,44 +428,4 @@ export const getApplicationNotes = async (applicationId) => {
   );
 
   return rows.map(formatNoteRow);
-};
-
-/**
- * ADMIN: Retrieves a secure download stream for a candidate's resume.
- */
-export const getApplicationResumeDownload = async (applicationId) => {
-  const [rows] = await query(
-    'SELECT id, name, resume_url FROM applications WHERE id = ? LIMIT 1',
-    [applicationId],
-  );
-
-  if (!rows[0]) {
-    throw new ApiError(404, 'Application not found.');
-  }
-
-  if (!rows[0].resume_url) {
-    throw new ApiError(404, 'No resume is attached to this application.');
-  }
-
-  return getResumeDownload(rows[0].resume_url, rows[0].name, 'resume');
-};
-
-/**
- * ADMIN: Retrieves a secure download stream for a candidate's optional additional document.
- */
-export const getApplicationDocumentDownload = async (applicationId) => {
-  const [rows] = await query(
-    'SELECT id, name, additional_document_url FROM applications WHERE id = ? LIMIT 1',
-    [applicationId],
-  );
-
-  if (!rows[0]) {
-    throw new ApiError(404, 'Application not found.');
-  }
-
-  if (!rows[0].additional_document_url) {
-    throw new ApiError(404, 'No additional document is attached to this application.');
-  }
-
-  return getResumeDownload(rows[0].additional_document_url, rows[0].name, 'document');
 };

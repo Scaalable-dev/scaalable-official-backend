@@ -95,7 +95,7 @@ describe('Job Management Module (Jest + Supertest)', () => {
     await pool.execute(
       `INSERT INTO applications (job_id, name, email, phone, experience, resume_url, cover_letter, status)
        VALUES (?, ?, ?, ?, ?, ?, ?, 'PENDING')`,
-      [jobId, 'Jane Doe', 'jane@example.com', '5551234567', '3 years', 'resume_00000000-0000-0000-0000-000000000001.pdf', null],
+      [jobId, 'Jane Doe', 'jane@example.com', '5551234567', '3 years', 'https://drive.google.com/file/d/1JobPreserveSeedCvId01/view', null],
     );
 
     // Close job -> hidden from public again

@@ -4,7 +4,6 @@ import { fileURLToPath } from 'node:url';
 import mysql from 'mysql2/promise';
 import { closeDatabasePool, pool } from '../../src/config/db.js';
 import { env } from '../../src/config/env.js';
-import { deleteResume } from '../../src/services/storageService.js';
 import { signAdminToken } from '../../src/utils/jwt.js';
 import { hashPassword } from '../../src/utils/password.js';
 
@@ -25,7 +24,6 @@ const memoryStore = {
   queries: [],
   application_notes: [],
   seq: { admins: 1, jobs: 1, applications: 1, queries: 1, application_notes: 1 },
-  uploadedKeys: new Set(),
 };
 
 const assertSafeTestEnvironment = () => {
@@ -305,6 +303,7 @@ const memoryExecute = async (sql, params = []) => {
           name: a.name,
           email: a.email,
           status: a.status,
+          resume_url: a.resume_url,
           has_resume: a.resume_url ? 1 : 0,
           created_at: a.created_at,
         };
@@ -490,8 +489,6 @@ const memoryExecute = async (sql, params = []) => {
       updated_at: now,
     };
     memoryStore.applications.push(row);
-    if (row.resume_url) memoryStore.uploadedKeys.add(row.resume_url);
-    if (row.additional_document_url) memoryStore.uploadedKeys.add(row.additional_document_url);
     return [{ insertId: row.id, affectedRows: 1 }, []];
   }
   if (/^SELECT COUNT\(\*\) AS total FROM applications/i.test(trimmed)) {
@@ -669,33 +666,8 @@ export const initTestDatabase = async () => {
   }
 };
 
-export const cleanupTestResumes = async () => {
-  if (mode === 'mysql') {
-    try {
-      const [rows] = await pool.execute(
-        'SELECT resume_url, additional_document_url FROM applications',
-      );
-      for (const row of rows) {
-        if (row.resume_url) await deleteResume(row.resume_url);
-        if (row.additional_document_url) await deleteResume(row.additional_document_url);
-      }
-    } catch {
-      // ignore if table empty
-    }
-  } else {
-    for (const key of memoryStore.uploadedKeys) {
-      await deleteResume(key);
-    }
-    memoryStore.uploadedKeys.clear();
-  }
-};
-
-/**
- * Cleans all tables in the isolated test database (never touches production DB).
- */
 export const resetTestDatabase = async () => {
   assertSafeTestEnvironment();
-  await cleanupTestResumes();
 
   if (mode === 'mysql') {
     const conn = await pool.getConnection();
@@ -719,7 +691,6 @@ export const resetTestDatabase = async () => {
 };
 
 export const teardownTestDatabase = async () => {
-  await cleanupTestResumes();
   if (originalExecute) {
     pool.execute = originalExecute;
     originalExecute = null;

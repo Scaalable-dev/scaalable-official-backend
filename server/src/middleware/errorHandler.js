@@ -1,5 +1,4 @@
 import { env } from '../config/env.js';
-import { deleteResume } from '../services/storageService.js';
 import { ApiError } from '../utils/ApiError.js';
 
 const DB_BAD_REQUEST_CODES = new Set([
@@ -61,17 +60,7 @@ const mapKnownError = (err) => {
 /**
  * Centralized Express error-handling middleware.
  */
-export const errorHandler = (err, req, res, _next) => {
-  // Roll back any uploaded files if request validation or application creation failed
-  if (!res.locals?.applicationSaved) {
-    if (req?.uploadedResume?.storageKey) {
-      deleteResume(req.uploadedResume.storageKey).catch(() => {});
-    }
-    if (req?.uploadedAdditionalDocument?.storageKey) {
-      deleteResume(req.uploadedAdditionalDocument.storageKey).catch(() => {});
-    }
-  }
-
+export const errorHandler = (err, _req, res, _next) => {
   const normalizedError = mapKnownError(err);
   const statusCode = normalizedError.statusCode || 500;
 

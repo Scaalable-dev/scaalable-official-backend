@@ -67,6 +67,71 @@ const isValidHttpUrl = (value) => {
   }
 };
 
+const DRIVE_ID_PATTERN = /^[a-zA-Z0-9_-]{10,}$/;
+
+/**
+ * Validates and canonicalizes a public Google Drive (or Google Docs) HTTPS URL.
+ * Rejects non-HTTPS, non-Google-Drive hosts, and malformed/empty resource IDs.
+ * Returns the canonical URL string or null if invalid.
+ */
+export const normalizeGoogleDriveUrl = (value, { allowFolders = false } = {}) => {
+  if (typeof value !== 'string') {
+    return null;
+  }
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length > 500) {
+    return null;
+  }
+
+  let parsed;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return null;
+  }
+
+  if (parsed.protocol !== 'https:') {
+    return null;
+  }
+
+  const host = parsed.hostname.toLowerCase();
+
+  if (host === 'drive.google.com') {
+    const fileMatch = parsed.pathname.match(/^\/file\/d\/([a-zA-Z0-9_-]+)(?:\/|$)/);
+    if (fileMatch && DRIVE_ID_PATTERN.test(fileMatch[1])) {
+      return `https://drive.google.com/file/d/${fileMatch[1]}/view`;
+    }
+
+    if (parsed.pathname === '/open' || parsed.pathname === '/uc') {
+      const id = parsed.searchParams.get('id');
+      if (id && DRIVE_ID_PATTERN.test(id)) {
+        return `https://drive.google.com/file/d/${id}/view`;
+      }
+    }
+
+    if (allowFolders) {
+      const folderMatch = parsed.pathname.match(/^\/drive\/(?:u\/\d+\/)?folders\/([a-zA-Z0-9_-]+)(?:\/|$)/);
+      if (folderMatch && DRIVE_ID_PATTERN.test(folderMatch[1])) {
+        return `https://drive.google.com/drive/folders/${folderMatch[1]}`;
+      }
+    }
+
+    return null;
+  }
+
+  if (host === 'docs.google.com') {
+    const docMatch = parsed.pathname.match(/^\/document\/d\/([a-zA-Z0-9_-]+)(?:\/|$)/);
+    if (docMatch && DRIVE_ID_PATTERN.test(docMatch[1])) {
+      return `https://docs.google.com/document/d/${docMatch[1]}/view`;
+    }
+  }
+
+  return null;
+};
+
+export const isValidGoogleDriveUrl = (value, options) =>
+  normalizeGoogleDriveUrl(value, options) !== null;
+
 const normalizeBodyAliases = (raw) => {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return raw;
@@ -79,6 +144,10 @@ const normalizeBodyAliases = (raw) => {
     ['linkedin_url', 'linkedinUrl'],
     ['github_url', 'githubUrl'],
     ['portfolio_url', 'portfolioUrl'],
+    ['resume_url', 'resumeUrl'],
+    ['resume_url', 'cv_url'],
+    ['resume_url', 'cvUrl'],
+    ['additional_document_url', 'additionalDocumentUrl'],
     ['job_id', 'jobId'],
     ['total_experience', 'totalExperience'],
     ['relevant_experience', 'relevantExperience'],
@@ -381,7 +450,36 @@ export const createApplicationSchema = z.object({
             .max(50, 'A maximum of 50 skills may be provided.'),
         ),
 
-        // 5. Optional cover letter
+        // 5. Public Google Drive document URLs & optional cover letter
+        resume_url: z
+          .string({ error: 'Public Google Drive CV / resume URL is required.' })
+          .trim()
+          .min(1, 'Public Google Drive CV / resume URL is required.')
+          .max(500, 'Resume URL must not exceed 500 characters.')
+          .refine(
+            (val) => isValidGoogleDriveUrl(val, { allowFolders: false }),
+            'Please provide a valid public Google Drive file or Google Docs HTTPS URL.',
+          )
+          .transform((val) => normalizeGoogleDriveUrl(val, { allowFolders: false })),
+        additional_document_url: z.preprocess(
+          (val) => {
+            if (val === undefined || val === null) return null;
+            if (typeof val === 'string') {
+              const trimmed = val.trim();
+              return trimmed === '' ? null : trimmed;
+            }
+            return val;
+          },
+          z
+            .string({ error: 'Additional document URL must be a string.' })
+            .max(500, 'Additional document URL must not exceed 500 characters.')
+            .refine(
+              (val) => isValidGoogleDriveUrl(val, { allowFolders: true }),
+              'Additional document URL must be a valid public Google Drive file, Google Docs, or folder HTTPS URL.',
+            )
+            .transform((val) => normalizeGoogleDriveUrl(val, { allowFolders: true }))
+            .nullable(),
+        ),
         cover_letter: optionalNullableText(5000, true),
 
         // 6. Privacy consent (must be explicitly true)

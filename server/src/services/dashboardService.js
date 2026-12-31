@@ -52,6 +52,7 @@ export const getDashboardStats = async () => {
          a.name,
          a.email,
          a.status,
+         a.resume_url,
          CASE WHEN a.resume_url IS NOT NULL AND a.resume_url <> '' THEN 1 ELSE 0 END AS has_resume,
          a.created_at
        FROM applications a
@@ -109,7 +110,7 @@ export const getDashboardStats = async () => {
       email: row.email,
       status: row.status,
       has_resume: Boolean(row.has_resume),
-      resume_download_url: row.has_resume ? `/api/applications/${row.id}/resume` : null,
+      resume_url: row.resume_url || null,
       created_at: row.created_at,
     })),
     recentQueries: recentQueryRows.map((row) => ({

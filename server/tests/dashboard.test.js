@@ -91,7 +91,7 @@ describe('Admin Dashboard Statistics API (Jest + Supertest)', () => {
           `applicant${idx + 1}@example.com`,
           '5551234567',
           '3 years',
-          `resume_secret_00000000-0000-0000-0000-00000000000${idx + 1}.pdf`,
+          `https://drive.google.com/file/d/1DashboardSeedCvId0000${idx + 1}/view`,
           null,
         ],
       );
@@ -140,6 +140,6 @@ describe('Admin Dashboard Statistics API (Jest + Supertest)', () => {
 
     const serialized = JSON.stringify(res.body);
     expect(serialized).not.toContain('password_hash');
-    expect(serialized).not.toContain('resume_secret_');
+    expect(res.body.data.recentApplications[0].resume_url).toContain('https://drive.google.com/file/d/');
   });
 });

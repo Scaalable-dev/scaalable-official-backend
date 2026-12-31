@@ -108,12 +108,6 @@ export const env = Object.freeze({
     queryWindowMs: parseIntInRange(process.env.QUERY_RATE_LIMIT_WINDOW_MS, 900000, 1000),
     queryMaxAttempts: parseIntInRange(process.env.QUERY_RATE_LIMIT_MAX_ATTEMPTS, 10, 1, 1000),
   }),
-  storage: Object.freeze({
-    driver: (process.env.STORAGE_DRIVER || 'local').trim().toLowerCase(),
-    maxResumeSizeBytes:
-      parseIntInRange(process.env.UPLOAD_MAX_FILE_SIZE_MB, 5, 1, 25) * 1024 * 1024,
-    resumesDir: path.resolve(__dirname, '../../uploads/resumes'),
-  }),
 });
 
 /**

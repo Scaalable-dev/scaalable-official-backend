@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from '@jest/globals';
 import request from 'supertest';
 import app from '../src/app.js';
-import { hasValidResumeSignature } from '../src/middleware/uploadMiddleware.js';
+import { isValidGoogleDriveUrl, normalizeGoogleDriveUrl } from '../src/validators/applicationValidator.js';
 import {
   createAuthCookieForAdmin,
   initTestDatabase,
@@ -46,8 +46,6 @@ describe('Security & Access Control Matrix (Jest + Supertest)', () => {
       ['patch', '/api/applications/1/status', { status: 'SELECTED' }],
       ['post', '/api/applications/1/notes', { note: 'Unauthorized' }],
       ['get', '/api/applications/1/notes'],
-      ['get', '/api/applications/1/resume'],
-      ['get', '/api/applications/1/document'],
       ['get', '/api/queries'],
       ['get', '/api/queries/1'],
       ['patch', '/api/queries/1/status', { status: 'CLOSED' }],
@@ -74,12 +72,27 @@ describe('Security & Access Control Matrix (Jest + Supertest)', () => {
     expect(allowed.headers['cache-control']).toBe('no-store');
   });
 
-  it('validates binary resume signatures and blocks static upload access', async () => {
-    expect(hasValidResumeSignature(Buffer.from('<html>bad</html>'), '.pdf')).toBe(false);
-    expect(hasValidResumeSignature(Buffer.alloc(0), '.pdf')).toBe(false);
-    expect(hasValidResumeSignature(Buffer.from('%PDF-1.7\n'), '.pdf')).toBe(true);
-    expect(hasValidResumeSignature(Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]), '.doc')).toBe(true);
-    expect(hasValidResumeSignature(Buffer.from([0x50, 0x4b, 0x03, 0x04]), '.docx')).toBe(true);
+  it('strictly validates public Google Drive CV URLs and blocks spoofed origins and static paths', async () => {
+    expect(isValidGoogleDriveUrl('https://evil.com/file/d/1AbCdEfGhIjKlMnOp/view')).toBe(false);
+    expect(isValidGoogleDriveUrl('https://drive.google.com.evil.com/file/d/1AbCdEfGhIjKlMnOp/view')).toBe(false);
+    expect(isValidGoogleDriveUrl('http://drive.google.com/file/d/1AbCdEfGhIjKlMnOp/view')).toBe(false);
+    expect(isValidGoogleDriveUrl('javascript:alert(1)')).toBe(false);
+    expect(
+      normalizeGoogleDriveUrl('https://drive.google.com/file/d/1AbCdEfGhIjKlMnOp/view?usp=sharing'),
+    ).toBe('https://drive.google.com/file/d/1AbCdEfGhIjKlMnOp/view');
+    expect(
+      normalizeGoogleDriveUrl('https://drive.google.com/open?id=1AbCdEfGhIjKlMnOp'),
+    ).toBe('https://drive.google.com/file/d/1AbCdEfGhIjKlMnOp/view');
+    expect(
+      normalizeGoogleDriveUrl('https://drive.google.com/drive/folders/1AbCdEfGhIjKlMnOp', {
+        allowFolders: false,
+      }),
+    ).toBeNull();
+    expect(
+      normalizeGoogleDriveUrl('https://drive.google.com/drive/folders/1AbCdEfGhIjKlMnOp', {
+        allowFolders: true,
+      }),
+    ).toBe('https://drive.google.com/drive/folders/1AbCdEfGhIjKlMnOp');
 
     const staticAttempt = await request(app).get('/uploads/resumes/anything.pdf');
     expect(staticAttempt.status).toBe(404);

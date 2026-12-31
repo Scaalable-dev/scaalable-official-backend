@@ -2,29 +2,12 @@ import * as applicationService from '../services/applicationService.js';
 import { sendResponse } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 
-const streamPrivateFile = (res, next, { stream, contentType, size, downloadFilename }) => {
-  res.setHeader('Content-Type', contentType);
-  res.setHeader('Content-Disposition', `attachment; filename="${downloadFilename}"`);
-  res.setHeader('Content-Length', String(size));
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('Cache-Control', 'private, no-store');
-
-  stream.on('error', (streamError) => next(streamError));
-  stream.pipe(res);
-};
-
 /**
  * PUBLIC: POST /api/applications
- * Submits a candidate application (job-specific or general) with resume upload.
+ * Submits a candidate application (job-specific or general) with a public Google Drive CV URL.
  */
 export const submitApplication = asyncHandler(async (req, res) => {
-  const data = await applicationService.submitApplication(
-    req.validated.body,
-    req.uploadedResume,
-    req.uploadedAdditionalDocument,
-  );
-  res.locals.applicationSaved = true;
-
+  const data = await applicationService.submitApplication(req.validated.body);
   return sendResponse(res, 201, 'Application submitted successfully', data);
 });
 
@@ -78,26 +61,4 @@ export const addApplicationNote = asyncHandler(async (req, res) => {
 export const getApplicationNotes = asyncHandler(async (req, res) => {
   const notes = await applicationService.getApplicationNotes(req.validated.params.id);
   return sendResponse(res, 200, 'Application notes retrieved successfully.', { notes });
-});
-
-/**
- * ADMIN: GET /api/applications/:id/resume
- * Streams the candidate's private resume securely to an authenticated admin.
- */
-export const downloadApplicationResume = asyncHandler(async (req, res, next) => {
-  const fileDownload = await applicationService.getApplicationResumeDownload(
-    req.validated.params.id,
-  );
-  streamPrivateFile(res, next, fileDownload);
-});
-
-/**
- * ADMIN: GET /api/applications/:id/document
- * Streams the candidate's optional additional document securely to an authenticated admin.
- */
-export const downloadApplicationDocument = asyncHandler(async (req, res, next) => {
-  const fileDownload = await applicationService.getApplicationDocumentDownload(
-    req.validated.params.id,
-  );
-  streamPrivateFile(res, next, fileDownload);
 });
